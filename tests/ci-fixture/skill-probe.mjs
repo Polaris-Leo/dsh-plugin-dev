@@ -19,11 +19,14 @@ export async function apply(ctx) {
     const base = join(cwd, '.agents', 'skills', name)
     assert.equal(await realpath(skill.path), await realpath(join(base, 'SKILL.md')))
     assert.match(skill.content, /DSH 插件开发与适配/)
-    for (const file of ['development.md', 'compatibility.md', 'cases.md', 'release.md', 'continuous-improvement.md', 'lessons.md', 'workflow.md', 'rc3-lazy-tools.md']) {
-      assert.ok((await readFile(join(skill.resourceBase.path, 'references', file), 'utf8')).trim())
+    const resources = new Set(Array.from(skill.content.matchAll(/\]\(((?:references|scripts)\/[\w.-]+)\)/g), m => m[1]))
+    for (const required of ['references/migration-040.md', 'scripts/check-compat.mjs', 'scripts/verify-web.sh']) {
+      assert.ok(resources.has(required), 'Skill entry missing ' + required)
     }
-    for (const file of ['verify-web.sh', 'record-lesson.mjs']) {
-      assert.ok((await readFile(join(skill.resourceBase.path, 'scripts', file), 'utf8')).trim())
+    for (const file of resources) {
+      const resource = join(skill.resourceBase.path, file)
+      assert.equal(await realpath(resource), await realpath(join(base, file)))
+      assert.ok((await readFile(resource, 'utf8')).trim(), file)
     }
     const result = await ctx.tools.execute({
       agent,
