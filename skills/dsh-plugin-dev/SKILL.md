@@ -24,6 +24,8 @@ node "$SKILL_DIR/scripts/record-lesson.mjs" --status
 
 ## 选择工作路径
 
+从 0.3 跨到 0.4、检查 0.4.0-rc.1 破坏性变更或批量适配时，先读[五插件迁移实录与回归清单](references/migration-040.md)。按实际调用点区分宿主范围、依赖、运行行为和页面入口。
+
 - **新功能或修复**。从一个可观测动作出发，沿入口、服务、配置和持久化追踪调用。先复现问题或写失败用例，再做最小修改。按需读[插件结构与开发](references/development.md)。
 - **升级或兼容性检查**。核对本机 CLI、上游发行版和 npm 实际归档。分别报告必须修改、可选优化、已兼容和证据不足的部分。仅要求检查时止于诊断。按需读[版本适配与故障定位](references/compatibility.md)。涉及工具捕获与恢复时参照 [Lazy Tools 的 rc.3 迁移记录](references/rc3-lazy-tools.md)。
 - **页面、压缩策略或工具可见性**。用[两个实战案例](references/cases.md)选择相关回归用例。保留原有配置键与工具 ID，区分编辑范围、预览对象和实际执行范围。
