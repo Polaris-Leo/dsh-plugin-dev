@@ -23,6 +23,7 @@
 
 > 优化插件设置页，切换预览模型时保留草稿和保存范围。用本地 DSH 验证。
 
+- [DSH 0.4 开发与迁移清单](skills/dsh-plugin-dev/references/migration-040.md)包含版本决策、[批量兼容性预检](skills/dsh-plugin-dev/scripts/check-compat.mjs)、五个插件的迁移案例和跨版本回归方法。
 - [开发指南](skills/dsh-plugin-dev/references/development.md)涵盖 Cordis 服务、工具、配置、会话和 Web/Desktop 页面。
 - [适配指南](skills/dsh-plugin-dev/references/compatibility.md)涵盖上游版本、npm 归档、预发布范围和接口变更。
 - [自动压缩与 Lazy Tools](skills/dsh-plugin-dev/references/cases.md)以及 [rc.3 迁移案例](skills/dsh-plugin-dev/references/rc3-lazy-tools.md)给出可复现的测试条件。

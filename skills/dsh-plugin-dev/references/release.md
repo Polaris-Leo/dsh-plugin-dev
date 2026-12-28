@@ -30,7 +30,7 @@ npm pack --pack-destination "$out"
 在可信项目上使用 Bash、Node 和 tar。将 `SKILL_DIR` 设为本技能目录，`ARCHIVE` 为归档路径，`DSH_BIN` 指向目标可执行文件。脚本在临时目录设置独立 DSH_HOME，使用本地回环地址和随机端口。依赖安装可能需要网络和宿主指定的 pnpm。隔离 profile 不提供代码沙箱，只运行可信插件和探针。
 
 ```bash
-DSH_BIN="/absolute/path/to/dsh" DSH_EXPECT_VERSION="0.3.0-rc.4" \
+DSH_BIN="/absolute/path/to/dsh" DSH_EXPECT_VERSION="0.4.0-rc.1" \
   bash "$SKILL_DIR/scripts/verify-web.sh" "$ARCHIVE"
 ```
 

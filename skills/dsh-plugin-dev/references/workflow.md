@@ -29,11 +29,11 @@ jobs:
   compatibility:
     uses: Polaris-Leo/dsh-plugin-dev/.github/workflows/dsh-compatibility.yml@fe05445c2ec0b8241ab753f07ee701a024faf6cb
     with:
-      dsh-version: 0.3.0-rc.4
+      dsh-version: 0.4.0-rc.1
       node-version: 24.22.3
 ```
 
-若 `package.json` 和 `pnpm-lock.yaml` 在子目录，设置 `project-dir`。验证多个版本时在调用方使用 matrix。示例已固定到历史提交。更新时先审阅工作流，再替换为所需提交的完整 SHA。
+若 `package.json` 和 `pnpm-lock.yaml` 在子目录，设置 `project-dir`。验证多个版本时在调用方使用 matrix。本仓库的 Skill 加载测试覆盖 0.3.0-rc.1 至 rc.5 和 0.4.0-rc.1。它在标准 Agent 中发现并调用技能，核对入口中链接的脚本和参考资料。插件仓库的正向安装矩阵应按自己的支持范围设置，0.4 专用插件可另测 0.3 拒装与回滚。示例已固定到历史提交。更新时先审阅工作流，再替换为所需提交的完整 SHA。
 
 调用方的脚本可以用 `"$DSH_BIN" plugin --profile web add "$archive"` 安装归档，以 `"$DSH_BIN" --profile web --dump-config` 核对插件行，最后启动测试宿主或运行项目的集成测试。脚本应在安装、启用或功能断言失败时退出非零。工作流运行的是 npm 版 Web/CLI 路径，需要 Desktop 的行为仍需单独验证。
 
