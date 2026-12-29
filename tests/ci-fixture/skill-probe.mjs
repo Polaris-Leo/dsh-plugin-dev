@@ -20,7 +20,10 @@ export async function apply(ctx) {
     assert.equal(await realpath(skill.path), await realpath(join(base, 'SKILL.md')))
     assert.match(skill.content, /DSH 插件开发与适配/)
     const resources = new Set(Array.from(skill.content.matchAll(/\]\(((?:references|scripts)\/[\w.-]+)\)/g), m => m[1]))
-    for (const required of ['references/migration-040.md', 'scripts/check-compat.mjs', 'scripts/verify-web.sh']) {
+    for (const required of [
+      'references/migration-040.md', 'scripts/check-compat.mjs', 'scripts/verify-web.sh',
+      'references/optimization.md', 'scripts/pack-diff.mjs',
+    ]) {
       assert.ok(resources.has(required), 'Skill entry missing ' + required)
     }
     for (const file of resources) {

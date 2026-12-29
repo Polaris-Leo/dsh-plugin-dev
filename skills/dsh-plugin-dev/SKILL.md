@@ -1,6 +1,6 @@
 ---
 name: dsh-plugin-dev
-description: 开发、优化、调试、适配和验证 DeepSeek Harness（DSH）插件。适用于 Cordis 服务、Agent 工具、Web/Desktop 插件设置页、版本兼容与受托发布。修改插件时先查本机维护模式，交付前按模式复盘。仅编写普通 Agent Skill 时使用技能编写流程。
+description: 开发、优化、调试、适配和验证 DeepSeek Harness（DSH）插件。包括已有插件的架构重构、依赖与包体瘦身、性能优化。适用于 Cordis 服务、Agent 工具、Web/Desktop 插件设置页、版本兼容与受托发布。修改插件时先查本机维护模式，交付前按模式复盘。仅编写普通 Agent Skill 时使用技能编写流程。
 ---
 
 # DSH 插件开发与适配
@@ -26,6 +26,7 @@ node "$SKILL_DIR/scripts/record-lesson.mjs" --status
 
 新建 DSH 0.4 插件、从 0.3 迁移或批量适配时先读 [0.4 开发与迁移清单](references/migration-040.md)。确认精确宿主版本和需要保留的旧版。使用 npm 宿主时，可用[兼容性预检脚本](scripts/check-compat.mjs)批量比对源码清单或安装包与指定运行环境。分别报告声明检查、实际装载和功能验证，区分候选版与正式版。
 
+- **已有插件优化**。遇到重构、瘦身、启动慢、重复请求或上下文占用高，先读[已有插件优化指南](references/optimization.md)。沿同一用户动作记录基线和必须保留的行为，按证据选择架构、产物或实现改动，复测收益和代价。包体变化可用[打包对比脚本](scripts/pack-diff.mjs)定位。只要求评估时给出证据和优先级，止于建议。
 - **新功能或修复**。从一个可观测动作出发，沿入口、服务、配置和持久化追踪调用。先复现问题或写失败用例，再做最小修改。按需读[插件结构与开发](references/development.md)。
 - **升级或兼容性检查**。核对本机 CLI、上游发行版和 npm 实际归档。分别报告必须修改、可选优化、已兼容和证据不足的部分。仅要求检查时止于诊断。按需读[版本适配与故障定位](references/compatibility.md)。涉及工具捕获与恢复时参照 [Lazy Tools 的 rc.3 迁移记录](references/rc3-lazy-tools.md)。
 - **页面、压缩策略或工具可见性**。用[两个实战案例](references/cases.md)选择相关回归用例。保留原有配置键与工具 ID，区分编辑范围、预览对象和实际执行范围。

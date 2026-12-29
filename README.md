@@ -23,6 +23,9 @@
 
 > 优化插件设置页，切换预览模型时保留草稿和保存范围。用本地 DSH 验证。
 
+> 给已有插件瘦身。先找出设置页首次打开慢在哪里，保留旧配置和工具调用名，比较改动前后的包体、首次打开和再次打开耗时。
+
+- [已有插件优化指南](skills/dsh-plugin-dev/references/optimization.md)按用户动作检查架构、依赖和运行开销，可用[打包对比脚本](skills/dsh-plugin-dev/scripts/pack-diff.mjs)定位文件变化和缺失的入口。
 - [DSH 0.4 开发与迁移清单](skills/dsh-plugin-dev/references/migration-040.md)包含版本决策、[批量兼容性预检](skills/dsh-plugin-dev/scripts/check-compat.mjs)、五个插件的迁移案例和跨版本回归方法。
 - [开发指南](skills/dsh-plugin-dev/references/development.md)涵盖 Cordis 服务、工具、配置、会话和 Web/Desktop 页面。
 - [适配指南](skills/dsh-plugin-dev/references/compatibility.md)涵盖上游版本、npm 归档、预发布范围和接口变更。
