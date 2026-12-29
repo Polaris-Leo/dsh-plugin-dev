@@ -1,4 +1,4 @@
 interface:
   display_name: "DSH 插件开发与适配"
-  short_description: "开发和适配 DeepSeek Harness 插件，优化已有架构、包体与运行性能"
-  default_prompt: "使用 $dsh-plugin-dev 检查当前插件的兼容性、架构和包体，保留原有行为并在隔离 DSH 中验证优化前后的差异，按本机维护模式和当次要求交付。"
+  short_description: "开发和适配 DSH 插件，选择页面入口，优化架构、包体与运行性能"
+  default_prompt: "使用 $dsh-plugin-dev 检查当前插件的兼容性、架构和包体，涉及界面时根据用户操作选择或保留页面入口，保留原有行为并在隔离 DSH 中验证优化前后的差异，按本机维护模式和当次要求交付。"
