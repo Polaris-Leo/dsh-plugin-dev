@@ -48,14 +48,38 @@ test('generate six private page examples without overwriting an existing directo
       window: { __ModuleLoader__: { load: module => { client = module } } }, EventTarget,
     })
     assert.equal(client.id, pkg.name)
+    const primitives = '@deepseek-ai/dsh-client-ui-primitives'
+    assert.ok(pkg.dsh.client.inject.includes(primitives))
+    const source = read(pkg.exports['./client'])
+    assert.doesNotMatch(source, /h\(['"](?:button|input|select|dialog|svg|textarea)['"]|#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\(/i)
+    const ui = Object.fromEntries([
+      'Button', 'Input', 'IconSearchOutlineRegular', 'IconLayersOutlineRegular', 'Modal',
+      'Checkbox', 'SegmentedControl', 'Switch', 'Tag', 'Toast',
+    ].map(key => [key, Symbol(key)]))
     const plugin = client.factory(name => {
+      if (name === primitives) return ui
       assert.equal(name, 'react')
-      return { createElement: (type, props, ...children) => ({ type, props, children }) }
+      return {
+        createElement: (type, props, ...children) => ({ type, props, children }),
+        useState: value => [value, () => {}], useId: () => 'probe', useEffect: () => {},
+      }
     })
     assert.ok(plugin.inject.includes('slots'))
     plugin.apply(ctx)
     assert.deepEqual([...registered.keys()], names)
+    const elements = function * (node) {
+      if (!node || !node.type) return
+      yield node
+      for (const child of node.children.flat()) yield * elements(child)
+    }
     if (kind === 'main') {
+      const view = registered.get('main').render()
+      const nodes = [...elements(view.type(view.props))]
+      for (const key of ['Button', 'Input', 'Checkbox', 'Switch', 'SegmentedControl', 'Tag']) {
+        assert.ok(nodes.some(n => n.type === ui[key]), key)
+      }
+      assert.equal(nodes.find(n => n.type === ui.Input).props.icon.type, ui.IconSearchOutlineRegular)
+      assert.equal(registered.get('sidebar.panellist').render, ui.IconLayersOutlineRegular)
       assert.ok(plugin.inject.includes('layout'))
       assert.equal(registered.get('main').key, id)
       assert.equal(registered.get('sidebar.panellist').id, id)
@@ -73,7 +97,15 @@ test('generate six private page examples without overwriting an existing directo
       assert.equal(section.source.getSnapshot().entries.length, 2)
     } else if (kind === 'settings') {
       assert.equal(registered.get('settings.section').id, registered.get('settings.section.icon').id)
+    } else if (kind === 'overlay') {
+      const modal = registered.get('shell.overlay').render()
+      assert.equal(modal.type, ui.Modal)
+      assert.equal(modal.props.open, false)
+      assert.equal(modal.props.footer.type, ui.Button)
+      assert.ok(modal.props.closeLabel)
     } else if (kind === 'side') {
+      const open = registered.get('sidebar.footer.action').render()
+      assert.equal(open.children[0].type, ui.Button)
       assert.equal(registered.get('sidebar.right.pane.tab').key, tab.id)
       assert.equal(registered.get('sidebar.right.pane.tab.title').key, tab.id)
     }

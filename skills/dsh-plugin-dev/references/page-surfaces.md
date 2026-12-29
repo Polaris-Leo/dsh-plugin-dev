@@ -1,6 +1,6 @@
 # DSH 插件页面放在哪里
 
-适用于 DSH 0.4.0-rc.1。用宿主自带的导航、插槽和服务实现。下表的入口与交互经过隔离 Web 和 macOS Desktop 实测，业务用途是选型建议。其他版本先查对应版本的声明和渲染方，再用样例验证。
+适用于 DSH 0.4.0-rc.1。用宿主自带的导航、插槽和服务实现。所有入口均遵循[官方组件与样式规范](official-ui.md)。下表的入口与交互经过隔离 Web 和 macOS Desktop 实测，业务用途是选型建议。其他版本先查对应版本的声明和渲染方，再用样例验证。
 
 ## 先决定用户从哪里开始
 
@@ -27,8 +27,8 @@
 | 系统设置 → 通用设置 → 常规 | `settings.general.item` 列表 | 放小开关、单行选项、简单输入。宿主提供分组标题和容器 |
 | 系统设置 → 通用设置 → 会话偏好 | `settings.general.group.display.item` 列表 | 适合与会话呈现有关的紧凑选项。不要在这里重复整个设置页 |
 | 系统设置 → 通用设置 → 专用分组实验 | `settings.general.group` 列表，自带 `id`、`label` 和 `order` | 新增一组相关设置，由宿主渲染分组标题。选项过多时改用独立设置页 |
-| 侧栏底部「打开会话实验」→ 会话右栏 | `sidebar.footer.action` 为触发按钮。注册 `sidebarRightTabs` 定义，正文和标题分别用 `sidebar.right.pane.tab` 与 `sidebar.right.pane.tab.title`，两个 `key` 都用定义的 `id` | 边聊边看预览、对照资料或任务清单。用 `sidebarRight.commandTarget()` 取当前目标，再调用 `openTabFromTarget(kind, target)`。无可见会话时禁用或引导回到对话。不要沿用旧会话目标 |
-| 侧栏底部「弹层实验」→ 对话框 | `sidebar.footer.action` 触发，`shell.overlay` 挂载受控 `dialog` | 短时确认、选择、快速预览。只在明确动作后打开。测试关闭按钮、Esc、焦点归还、弹层内下拉菜单和卸载后的监听清理。仅在单个页面使用的弹窗可直接放在该页 |
+| 侧栏底部「打开会话实验」→ 会话右栏 | `sidebar.footer.action` 为触发按钮。注册 `sidebarRightTabs` 定义，正文和标题分别用 `sidebar.right.pane.tab` 与 `sidebar.right.pane.tab.title`，两个 `key` 都用定义的 `id` | 边聊边看预览、对照资料或任务清单。用 `sidebarRight.commandTarget()` 取当前目标，再调用 `openTabFromTarget(kind, target)`。无可见会话时禁用或用官方 `Toast` 引导回到对话。不要沿用旧会话目标 |
+| 侧栏底部「弹层实验」→ 对话框 | `sidebar.footer.action` 触发，`shell.overlay` 挂载官方受控 `Modal` | 短时确认、选择、快速预览。只在明确动作后打开。通过 `data-modal-autofocus` 指定初始焦点。测试关闭按钮、Esc、焦点归还、弹层内下拉菜单和卸载后的监听清理。仅在单个页面使用的弹窗可直接放在该页 |
 
 ## 开发约定
 
@@ -56,8 +56,8 @@ dsh plugin --profile web add "$lab"/packs/*.tgz --ignore-scripts
 dsh --profile web --host 127.0.0.1 --port 0 --no-open
 ```
 
-Desktop 另用隔离的 `DSH_HOME` 和 Electron 用户数据目录，先启动再正常退出以初始化 desktop profile。在该配置安装同一批归档。完成欢迎页后分别按上表操作。结束时关闭测试宿主，仅清理本次临时目录。禁止把这批样例装入日常配置或发布到 npm。
+Desktop 另用隔离的 `DSH_HOME` 和 Electron 用户数据目录，先启动再正常退出以初始化 desktop profile。在该配置安装同一批归档。完成欢迎页后，从临时工作区新建会话再测右栏。另在非会话主面板触发右栏，核对提示。按上表验证其他入口。结束时关闭测试宿主，仅清理本次临时目录。禁止把这批样例装入日常配置或发布到 npm。
 
 - `main` 测左侧主页面与返回会话。`tab` 测插件标签、标签内详情、包、组件、内置项及附加区域。`section` 测分组甲乙切换。`settings` 测设置独立页、组件复用、常规、会话偏好和自建分组。`side`、`overlay` 测底部按钮分别打开右栏和对话框。
 - 用 `[data-dsh-probe]` 定位样例。每处输入“杉”，完整面板应只剩“云杉”，紧凑行只显示输入与计数。点计数按钮，确认只增加一次。核对页面可见、宿主返回、无控制台异常、内容宽度不超过容器。切换甲乙后核对条目标识。换到其他主页面再回插件标签，确认详情已退出。
-- 本次用同一批包在 macOS Desktop 和 Web 分别验证了 17 个交互场景。数量包含同一设置页的两条路径及分组中的两个条目。Web 另在 1060×760 验证返回和 Esc。未覆盖手机、其他桌面系统、所有主题或远端写入。样例界面能渲染不能证明实际配置已保存。
+- 本次用同一批包在 macOS Desktop 和 Web 分别验证了 17 个交互场景。数量包含同一设置页的两条路径及分组中的两个条目。Web 另在 1060×760 验证返回和 Esc。未覆盖手机、其他桌面系统、自定义主题或远端写入。样例界面能渲染不能证明实际配置已保存。
