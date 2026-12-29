@@ -7,27 +7,46 @@ if (!out || process.argv.length !== 3) throw new Error('Usage: node page-fixture
 mkdirSync(resolve(out))
 
 function panelFactory(kind, pkg, id, require, register) {
-  const { createElement: h, useState, useEffect, useRef } = require('react')
-  const button = (label, onClick) => h('button', { type: 'button', onClick,
-    style: { padding: '6px 10px', border: '1px solid #8397a980', borderRadius: 7, cursor: 'pointer', color: 'inherit', background: '#859ab114' } }, label)
-  const icon = ({ size = 16 }) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', 'aria-hidden': true },
-    h('path', { d: 'M2 2h12v12H2zM6 2v12', fill: 'none', stroke: 'currentColor' }))
+  const { createElement: h, useState, useEffect, useId } = require('react')
+  const {
+    Button, Checkbox, IconLayersOutlineRegular, IconSearchOutlineRegular, Input,
+    Modal, SegmentedControl, Switch, Tag, Toast,
+  } = require('@deepseek-ai/dsh-client-ui-primitives')
+  const button = (label, onClick) => h(Button, { size: 'sm', variant: 'outline', onClick }, label)
+  const icon = IconLayersOutlineRegular
+  const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }
+  const choices = [{ value: 'all', label: '全部' }, { value: 'evergreen', label: '常绿' }]
   function Probe({ place, compact, children }) {
     const [value, setValue] = useState('')
     const [count, setCount] = useState(0)
+    const [enabled, setEnabled] = useState(true)
+    const [reverse, setReverse] = useState(false)
+    const [filter, setFilter] = useState('all')
+    const controls = place === 'main'
+    const base = useId()
+    const trees = (filter === 'all' ? ['白桦', '云杉', '银杏'] : ['云杉']).filter(x => x.includes(value))
+    if (reverse) trees.reverse()
     return h('section', { 'data-dsh-probe': place, 'aria-label': place,
-      style: { boxSizing: 'border-box', padding: compact ? 8 : 16, maxWidth: 740, width: '100%',
-        overflowWrap: 'anywhere', color: 'inherit', fontSize: 14 } },
-      h('strong', { style: { fontFamily: 'monospace', fontSize: compact ? 13 : 16 } }, place),
-      !compact && h('p', { style: { marginBlock: 10, opacity: 0.8 } }, '筛选树种或增加计数，切换页面后观察临时状态。'),
-      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBlock: 10 } },
-        h('input', { value, placeholder: '筛选样例', 'aria-label': '筛选样例',
-          style: { minWidth: 0, maxWidth: '100%', border: '1px solid #8397a980', borderRadius: 7, padding: '6px 10px', color: 'inherit', background: 'transparent' },
-          onChange: e => setValue(e.target.value) }),
-        button('计数 ' + count, () => setCount(n => n + 1)), children),
-      !compact && h('ul', { style: { padding: 0, listStyle: 'none' } },
-        ['白桦', '云杉', '银杏'].filter(x => x.includes(value)).map(x =>
-          h('li', { key: x, style: { padding: 10, borderLeft: '3px solid #318573', background: '#31857314', marginBottom: 4 } }, x))))
+      style: { boxSizing: 'border-box', padding: compact || place === 'shell.overlay' ? 0 : 16,
+        maxWidth: 740, width: '100%', minWidth: 0, maxHeight: '100%', overflow: 'auto',
+        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, overflowWrap: 'anywhere' } },
+      h('div', { style: row }, h('strong', null, place), !compact && h(Tag, { tone: 'neutral' }, '临时示例')),
+      h('div', { style: row },
+        h(Input, { value, placeholder: '筛选样例', 'aria-label': '筛选样例',
+          'data-modal-autofocus': place === 'shell.overlay' || undefined,
+          icon: h(IconSearchOutlineRegular, { size: 16 }), onChange: e => setValue(e.target.value) }),
+        h(Button, { variant: 'primary', size: 'sm', disabled: !enabled,
+          onClick: () => setCount(n => n + 1) }, '计数 ' + count), children),
+      controls && h('div', { style: row },
+        h(SegmentedControl, { id: base, label: '树种范围', options: choices, value: filter, onChange: setFilter }),
+        h(Checkbox, { label: '倒序', checked: reverse, onChange: setReverse }),
+        h('span', null, '允许计数'), h(Switch, { label: '允许计数', checked: enabled, onChange: setEnabled })),
+      !compact && h('div', controls ? { role: 'tabpanel', id: base + '-' + filter + '-panel',
+        'aria-labelledby': base + '-' + filter } : null,
+        trees.length ? h('ul', { style: { margin: 0, padding: 0, listStyle: 'none' } },
+          trees.map(x => h('li', { key: x, style: { paddingBlock: 8,
+            borderBottom: 'var(--dsh-hairline-width) solid var(--dsw-alias-border-l2)' } }, x)))
+          : h('span', { role: 'status', style: { color: 'var(--dsw-alias-label-secondary)' } }, '没有匹配的树种')))
   }
   const panel = (place, children, compact) => h(Probe, { place, key: place, compact }, children)
   return {
@@ -37,7 +56,7 @@ function panelFactory(kind, pkg, id, require, register) {
         owner.effect(() => owner.slots.inject(name, () =>
           owner.slots.register({ name, ...options }, Component)))
       }
-      register({ ctx, id, pkg, slot, icon, h, button, panel, useRef, useEffect })
+      register({ ctx, id, pkg, slot, icon, h, button, panel, useState, useEffect, Modal, Toast })
     },
   }
 }
@@ -80,30 +99,37 @@ const examples = {
       () => panel('settings.general.group'))
     slot('settings.general.item', { id, order: 92 }, () => panel('settings.general.item', null, true))
   },
-  side: function side({ ctx, id, pkg, slot, h, button, panel }) {
+  side: function side({ ctx, id, pkg, slot, h, button, panel, useState, Toast }) {
     ctx.inject(['sidebarRightTabs', 'sidebarRight'], scope => {
       const right = scope.sidebarRight
       scope.effect(() => scope.sidebarRightTabs.register({ id: pkg, kind: id, title: () => '会话实验' }))
       slot('sidebar.right.pane.tab', { key: pkg }, () => panel('sidebar.right.pane.tab'), scope)
       slot('sidebar.right.pane.tab.title', { key: pkg }, () => h('span', null, '会话实验'), scope)
-      slot('sidebar.footer.action', { id, order: 50 }, () => button('打开会话实验', () => {
-        const target = right.commandTarget()
-        if (target) right.openTabFromTarget(id, target)
-      }), scope)
+      function OpenTab() {
+        const [notice, setNotice] = useState(0)
+        return h('span', null, button('打开会话实验', () => {
+          const target = right.commandTarget()
+          if (!target) return setNotice(n => n + 1)
+          setNotice(0)
+          right.openTabFromTarget(id, target)
+        }), notice > 0 && h(Toast, { key: notice, text: '请先选择工作区并打开会话', onDone: () => setNotice(0) }))
+      }
+      slot('sidebar.footer.action', { id, order: 50 }, OpenTab, scope)
     })
   },
-  overlay: function overlay({ id, slot, h, button, panel, useRef, useEffect }) {
+  overlay: function overlay({ id, slot, h, button, panel, useState, useEffect, Modal }) {
     const events = new EventTarget()
     slot('sidebar.footer.action', { id, order: 55 }, () => button('弹层实验', () => events.dispatchEvent(new Event('show'))))
     function Overlay() {
-      const ref = useRef(null)
+      const [open, setOpen] = useState(false)
       useEffect(() => {
-        const show = () => ref.current?.showModal()
+        const show = () => setOpen(true)
         events.addEventListener('show', show)
         return () => events.removeEventListener('show', show)
       }, [])
-      return h('dialog', { ref, 'aria-label': '弹层实验', style: { margin: 'auto', padding: 12, borderRadius: 12 } },
-        panel('shell.overlay', button('关闭弹层', () => ref.current.close())))
+      const close = () => setOpen(false)
+      return h(Modal, { open, onClose: close, title: '树种筛选', closeLabel: '关闭弹层',
+        footer: button('完成', close) }, panel('shell.overlay'))
     }
     slot('shell.overlay', { id }, Overlay)
   },
@@ -127,7 +153,7 @@ for (const [kind, modules] of Object.entries(peers)) {
     engines: { dsh: '>=0.4.0-rc.1 <0.5.0-0' },
     exports: { '.': './index.js', './client': './client.js', './package.json': './package.json', './cordis.patch.yml': './cordis.patch.yml' },
     dsh: { bundle: { patch: './cordis.patch.yml' },
-      client: { platform: 'web', inject: modules.map(x => '@deepseek-ai/dsh-client-ui-' + x) } },
+      client: { platform: 'web', inject: ['primitives', ...modules].map(x => '@deepseek-ai/dsh-client-ui-' + x) } },
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
   writeFileSync(join(dir, 'cordis.patch.yml'), "- insert:\n    - id: " + id + "\n      name: '" + name + "'\n")
