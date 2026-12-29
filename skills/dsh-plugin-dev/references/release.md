@@ -47,6 +47,11 @@ writeFileSync(process.env.DSH_PROBE_RESULT, 'CHECK_OK\n', { flag: 'wx' })
 
 探针应使用真实宿主服务、独立会话和本地模拟模型。脚本验证后自动停服。
 
+**隔离测试服务与插件源码**。验证归档的客户端时，检查测试 patch 里每个相对入口所在的包。DSH 0.4.0-rc.1 Web 在加载插件源码目录下的模拟服务时，可能同时查找该包声明的客户端。即使已安装正确的 tgz，源码目录也可能影响结果。
+
+1. 在临时副本保留同名插件清单、测试 patch 和模拟服务，不放源码构建产物。安装含客户端的归档。若遇到 `client bundle not found`，先核对报错绝对路径指向安装目录还是测试副本。
+2. 将 patch 和模拟服务按原相对结构复制到没有插件清单的独立目录，避免链接回源码。保持宿主、归档和测试数据一致，重新验证页面加载、编辑和保存。测试后清理副本，保留开发目录。参见[经验表](lessons.md)中的 `isolated-client-probe`。
+
 手动启动带探针的 Web 时，把 `--patch "$DSH_PROBE_PATCH"` 放在 `--profile web` 后、Web 启动选项前。`verify-web.sh` 已按这个顺序传参。在 0.3.0-rc.1 至 rc.4 上，保持同一临时配置和探针，分别验证两种顺序。每次使用新的结果文件，结束后停服并清理临时配置。
 
 - `--profile web --no-open --patch "$DSH_PROBE_PATCH" --host 127.0.0.1 --port 0` 会报 `unknown option '--patch'`，不会生成探针结果。
