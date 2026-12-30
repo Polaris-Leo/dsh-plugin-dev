@@ -25,9 +25,20 @@ npm pack --pack-destination "$out"
 2. 在两个独立的私有临时目录复现。对同一提交，分别在子进程内设置 `umask 077` 和 `umask 022`，再执行 `git archive` 导出、解包、按锁文件安装、构建和 `npm pack`。核对归档条目的读写和执行权限。Git 技能管理器 0.1.8 在 macOS、npm 11.12.1 下两次生成的 12 个文件内容相同，权限分别为 600 和 644。
 3. 按项目要求固定构建条件，在新的空目录从导出开始重建并重新验收。保留必要的执行位，不递归放宽工作区权限，不改全局设置。合并后按相同条件复建，仍须用 `cmp` 验证完整归档相同。清理临时目录，保留待发布的精确归档。
 
+## 模拟供应商、切换默认模型与识图调用的测试隔离
+
+任一项命中就隔离，包括手工调试、自动化、失败重试和并行验收。即使指定日常 Desktop，也只在原实例查看相关页面、当前设置和已有结果。不要保存测试设置、发图或调用识图工具。插件安装或主题验收的授权不涵盖这三项操作。新建会话、仅换 profile 名、服务只监听回环、先备份再还原都不足以隔离。
+
+1. **分配环境**。每个任务用新的私有目录，分开 HOME、设为绝对路径的 DSH_HOME、临时工作区与进程 cwd。以最小环境启动 CLI、宿主和子进程，排除继承的配置覆盖、供应商凭据和代理。只装待测归档和必要依赖，不复制日常配置、会话或密钥。对可能受影响的日常配置仅在本地只读比较存在性和内容摘要。
+2. **先核实归属，再注入测试数据**。检查解析软链接后的路径都在本任务目录内，核实实际 profile、工作区和服务端口。Desktop 额外指定独立的 Electron `--user-data-dir`，必要时使用独立应用标识。核对新进程 PID、窗口归属、实际 DSH_HOME 和 `app.getPath('userData')`。若命中旧实例、共享目录、锁冲突或无法证实隔离，停止该项并报告，不能接管已有窗口、解锁或回退到日常配置。
+3. **在隔离实例验证**。用随机回环端口、虚构凭据和合成图片。核对供应商与默认模型的实际解析结果、输出上限和请求计数，区分发送前拦截、服务端错误和审批拒绝。比对 `lazy-tools.noDefer`、`vision_describe` 的可见性、识图路由和授权范围。按[识图用例](cases.md)验证允许一次及拒绝零次。真实外部调用需另获授权并使用独立测试凭据，仍须隔离。
+4. **结束与异常退出**。只停止本任务的进程，核实端口释放，清理本次临时文件。复查日常配置并分别报告日常只读、隔离 Web、隔离 Desktop 及外部调用的结果。发现配置漂移立即停止相关写入，保留并行修改，仅报告脱敏差异和未验证项。禁止用旧备份整份覆盖或自动归因。
+
+回归反例见经验表 `parallel-test-profile-isolation`。用空目录模拟受保护配置，并行启动两份任务，断言各自只读到自己的设置，受保护目录不变。另让测试替身返回重复 PID 或指向受保护目录的软链接，预期在写入或发送前中止。绝不在日常实例复现污染。
+
 ## 运行本机 DSH
 
-在可信项目上使用 Bash、Node 和 tar。将 `SKILL_DIR` 设为本技能目录，`ARCHIVE` 为归档路径，`DSH_BIN` 指向目标可执行文件。脚本在临时目录设置独立 DSH_HOME，使用本地回环地址和随机端口。依赖安装可能需要网络和宿主指定的 pnpm。隔离 profile 不提供代码沙箱，只运行可信插件和探针。
+在可信项目上使用 Bash、Node 和 tar。将 `SKILL_DIR` 设为本技能目录，`ARCHIVE` 为归档路径，`DSH_BIN` 指向目标可执行文件。脚本只向宿主传递 PATH、临时 HOME、TMPDIR、DSH_HOME、禁用遥测标志和可选探针结果路径，使用本地回环地址和随机端口。依赖调用方凭据或代理的安装和探针需另备隔离环境。依赖安装可能需要网络和宿主指定的 pnpm。隔离 profile 不提供代码沙箱，只运行可信插件和探针。
 
 ```bash
 DSH_BIN="/absolute/path/to/dsh" DSH_EXPECT_VERSION="0.4.0-rc.1" \
@@ -60,10 +71,20 @@ writeFileSync(process.env.DSH_PROBE_RESULT, 'CHECK_OK\n', { flag: 'wx' })
 UI 测试若需持续访问，可在项目测试脚本中复用以下步骤，确保结束时清理进程和临时目录。
 
 ```bash
-export DSH_HOME="$(mktemp -d)" DSH_TELEMETRY_DISABLED=1
-"$DSH_BIN" plugin --profile web add "$ARCHIVE" --ignore-scripts
-"$DSH_BIN" --profile web --dump-config
-"$DSH_BIN" --profile web --host 127.0.0.1 --port 0 --no-open
+# DSH_BIN 和 ARCHIVE 都使用绝对路径。在子 shell 内运行，退出后仅清理本次目录。
+(
+  set -eu
+  umask 077
+  lab=$(mktemp -d)
+  cd "$lab"
+  lab=$(pwd -P)
+  mkdir user home tmp project
+  cd project
+  run=(env -i PATH="$PATH" HOME="$lab/user" TMPDIR="$lab/tmp" DSH_HOME="$lab/home" DSH_TELEMETRY_DISABLED=1 "$DSH_BIN")
+  "${run[@]}" plugin --profile web add "$ARCHIVE" --ignore-scripts
+  "${run[@]}" --profile web --dump-config > "$lab/config"
+  "${run[@]}" --profile web --host 127.0.0.1 --port 0 --no-open
+)
 ```
 
 - 不要外发带登录参数的 URL、完整配置、密钥或包含会话的日志。使用本机 Desktop 内置 CLI 启动 Web 仍属于 Web 验收。需要实际变更日常 Desktop 时，先核对授权、安装来源、正在运行的进程和用户配置。完全退出应用后再用[自带 CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/apps/desktop/README.zh.md#bundled-command-runtime)执行 `dsh plugin --profile desktop add <package-spec>`，重开应用检查状态。
