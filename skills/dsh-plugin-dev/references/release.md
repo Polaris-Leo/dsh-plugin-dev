@@ -34,6 +34,8 @@ npm pack --pack-destination "$out"
 3. **在隔离实例验证**。用随机回环端口、虚构凭据和合成图片。核对供应商与默认模型的实际解析结果、输出上限和请求计数，区分发送前拦截、服务端错误和审批拒绝。比对 `lazy-tools.noDefer`、`vision_describe` 的可见性、识图路由和授权范围。按[识图用例](cases.md)验证允许一次及拒绝零次。真实外部调用需另获授权并使用独立测试凭据，仍须隔离。
 4. **结束与异常退出**。只停止本任务的进程，核实端口释放，清理本次临时文件。复查日常配置并分别报告日常只读、隔离 Web、隔离 Desktop 及外部调用的结果。发现配置漂移立即停止相关写入，保留并行修改，仅报告脱敏差异和未验证项。禁止用旧备份整份覆盖或自动归因。
 
+macOS 隔离副本若启动时报 `Unable to find helper app`，检查是否连同显示名一起改了 `CFBundleName`。在 DSH Desktop 0.4.0-rc.2 保留原内部名称及辅助程序名称，用独立的 `CFBundleIdentifier` 定位窗口，用 `CFBundleDisplayName` 区分显示名。只对测试副本重新签名。验证副本签名有效，逐字节比对副本和原件的 `app.asar`，再核对实际进程归属。见 `desktop-helper-bundle-name`。
+
 macOS 原生预检见 `electron-test-home-paths`。在装包、注入模拟服务或发送前，分别核对 Node 的 `os.homedir()` 和 Electron 的 `app.getPath`，至少检查 home、temp、userData、sessionData 及测试会写入的其他目录。仅传入 HOME、TMPDIR 和用户数据参数不能证明这些路径都生效。预检失败时只退出已证实属于本次的测试实例。若需调整路径，在专用启动环境尽早设置并重新核验，不能据此推断设置之前没有访问过其他目录。
 
 回归反例见经验表 `parallel-test-profile-isolation`。用空目录模拟受保护配置，并行启动两份任务，断言各自只读到自己的设置，受保护目录不变。另让测试替身返回重复 PID 或指向受保护目录的软链接，预期在写入或发送前中止。绝不在日常实例复现污染。
