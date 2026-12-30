@@ -43,8 +43,10 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-export DSH_HOME="$stage/home" DSH_TELEMETRY_DISABLED=1
-mkdir "$DSH_HOME" "$stage/project"
+DSH_HOME="$stage/home"
+mkdir "$DSH_HOME" "$stage/project" "$stage/user" "$stage/tmp"
+# Keep the host, installer and manifest checks independent of caller profiles and credentials.
+isolated=(env -i PATH="$PATH" HOME="$stage/user" TMPDIR="$stage/tmp" DSH_HOME="$DSH_HOME" DSH_TELEMETRY_DISABLED=1)
 archives=()
 names=()
 versions=()
@@ -52,7 +54,7 @@ for file in "$@"; do
   [[ -f "$file" ]] || fail "No file: $file"
   file="$(absolute_path "$file")"
   archives+=("$file")
-  identity="$(tar -xOf "$file" package/package.json | node -e '
+  identity="$(tar -xOf "$file" package/package.json | "${isolated[@]}" node -e '
     const fs = require("node:fs")
     const pkg = JSON.parse(fs.readFileSync(0, "utf8"))
     const patch = pkg.dsh?.bundle?.patch
@@ -72,7 +74,7 @@ for file in "$@"; do
 done
 
 cd "$stage/project"
-version="$("$bin" --version)"
+version="$("${isolated[@]}" "$bin" --version)"
 printf 'DSH %s, isolated web profile\n' "$version"
 [[ -z "${DSH_EXPECT_VERSION:-}" || "$version" == "$DSH_EXPECT_VERSION" ]] || fail 'Unexpected DSH version'
 install_args=(--ignore-scripts)
@@ -82,13 +84,13 @@ if [[ "${DSH_INSTALL_SCRIPTS:-0}" == 1 ]]; then
 else
   echo 'Install lifecycle scripts disabled. Results apply to this installation mode.'
 fi
-"$bin" plugin --profile web add "${archives[@]}" ${install_args[@]+"${install_args[@]}"} > "$stage/install.log" 2>&1 ||
+"${isolated[@]}" "$bin" plugin --profile web add "${archives[@]}" ${install_args[@]+"${install_args[@]}"} > "$stage/install.log" 2>&1 ||
   fail 'Install failed. Inspect package compatibility, pnpm and registry access.'
-"$bin" --profile web --dump-config > "$stage/config" 2> "$stage/config.log" ||
+"${isolated[@]}" "$bin" --profile web --dump-config > "$stage/config" 2> "$stage/config.log" ||
   fail 'Could not compose profile'
 for i in "${!names[@]}"; do
   name="${names[$i]}"
-  node -e '
+  "${isolated[@]}" node -e '
     const [name, version] = process.argv.slice(1)
     const manifest = require("node:path").join(process.env.DSH_HOME, "profiles", "web", "node_modules", name, "package.json")
     try {
@@ -101,10 +103,11 @@ for i in "${!names[@]}"; do
 done
 
 if [[ -n "$marker" ]]; then
-  export DSH_PROBE_RESULT="$stage/probe-result"
+  DSH_PROBE_RESULT="$stage/probe-result"
+  isolated+=("DSH_PROBE_RESULT=$DSH_PROBE_RESULT")
 fi
 # Explicit expansion works on macOS Bash 3.2 with nounset and no patch.
-"$bin" --profile web ${extra[@]+"${extra[@]}"} --host 127.0.0.1 --port 0 --no-open > "$stage/web.log" 2>&1 &
+"${isolated[@]}" "$bin" --profile web ${extra[@]+"${extra[@]}"} --host 127.0.0.1 --port 0 --no-open > "$stage/web.log" 2>&1 &
 pid=$!
 for ((i=0; i<180; i++)); do
   kill -0 "$pid" 2>/dev/null || fail 'Web host exited during startup'

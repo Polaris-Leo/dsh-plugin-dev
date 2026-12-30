@@ -158,8 +158,13 @@ test('Web verification checks package identity, probe argument order and a dedic
   assert.equal(spawnSync('tar', ['-czf', 'demo.tgz', 'package/package.json'], { cwd: dir }).status, 0)
   const bin = join(dir, 'mock-host')
   writeFileSync(bin, `#!/bin/bash
+# A real host must see only the per-run home, project and probe output.
+lab="$(cd .. && pwd -P)"
+[[ "$PWD" == "$lab/project" && "$HOME" == "$lab/user" && "$DSH_HOME" == "$lab/home" ]] || exit 51
+[[ -z "$DSH_PROFILE$DSH_PATCH$OPENAI_API_KEY$XDG_CONFIG_HOME" ]] || exit 52
+REPORT=$(cat "$(dirname "$0")/report")
 case "$*" in
-  --version) echo fixture ;;
+  --version) [[ -z "$DSH_PROBE_RESULT" ]] || exit 53; echo fixture ;;
   plugin*)
     pkg="$DSH_HOME/profiles/web/node_modules/test-bundle"
     mkdir -p "$pkg"
@@ -179,16 +184,22 @@ case "$*" in
     esac
     echo 'dsh web: http://localhost'
     echo DONE
+    [[ "$DSH_PROBE_RESULT" == "$lab/probe-result" ]] || exit 54
     if [[ "$REPORT" != no ]]; then echo DONE > "$DSH_PROBE_RESULT"; fi
     sleep 1
     ;;
 esac
 `, { mode: 0o700 })
-  const run = report => spawnSync('bash', [fileURLToPath(new URL('scripts/verify-web.sh', root)), 'demo.tgz'], {
-    cwd: dir, timeout: 8000, encoding: 'utf8',
-    env: { PATH: process.env.PATH, TMPDIR: dir, DSH_BIN: bin, DSH_PROBE_PATCH: bin,
-      DSH_PROBE_SUCCESS: 'DONE', REPORT: report }
-  })
+  const run = report => {
+    writeFileSync(join(dir, 'report'), report)
+    return spawnSync('bash', [fileURLToPath(new URL('scripts/verify-web.sh', root)), 'demo.tgz'], {
+      cwd: dir, timeout: 8000, encoding: 'utf8',
+      env: { PATH: process.env.PATH, TMPDIR: dir, DSH_BIN: bin, DSH_PROBE_PATCH: bin,
+        DSH_PROBE_SUCCESS: 'DONE', DSH_PROBE_RESULT: join(dir, 'stale'), HOME: dir,
+        DSH_HOME: dir, DSH_PROFILE: 'desktop', DSH_PATCH: 'other', XDG_CONFIG_HOME: dir,
+        OPENAI_API_KEY: 'fixture' }
+    })
+  }
   for (const report of ['missing', 'stale', 'wrong-name']) {
     const mismatch = run(report)
     assert.equal(mismatch.status, 1, report)
