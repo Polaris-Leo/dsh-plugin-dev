@@ -13,14 +13,31 @@ function identity({ before, since, cwd, retry }, { id, birth, events }) {
   return 'BLOCKED'
 }
 
-// Pass only newly observed candidates, or confirmed blank candidates when no new
-// directory appeared. A missing file or pending write is not evidence of reuse.
+// Never prefer a new file over an existing live blank. The caller must include
+// both in one observation, and stop on unknown ownership or unreadable logs.
 export function probe(baseline, candidates) {
   if (!candidates.length) return 'WAIT'
   if (candidates.length !== 1) return 'BLOCKED'
   const [session] = candidates
   if (session.events.slice(1).some(e => !setup.has(e.type))) return 'BLOCKED'
   return identity(baseline, session)
+}
+
+// Supply an independently identified Desktop host generation, plus every
+// candidate's observed lock writers. Never infer the host from the newest file.
+// Re-run on a fresh observation before sending, with the original binding.
+export function bindBlank(baseline, candidates, desktop, expected) {
+  const blocked = { action: 'BLOCKED' }
+  if (typeof desktop !== 'string' || !desktop.trim()) return blocked
+  const action = probe(baseline, candidates)
+  if (action === 'WAIT' && expected === undefined) return { action }
+  if (action !== 'FRESH' && action !== 'REUSED_BLANK') return blocked
+  const [{ id, birth, events, writers }] = candidates
+  if (!Array.isArray(writers) || writers.length !== 1 || writers[0] !== desktop) return blocked
+  const binding = { id, birth, createdAt: events[0].createdAt, desktop, action }
+  if (expected === undefined) return { action, binding }
+  if (!expected || Object.keys(binding).some(key => expected[key] !== binding[key])) return blocked
+  return { action: 'READY' }
 }
 
 // Call only for the bound session. CHECK_READS is not an acceptance result.

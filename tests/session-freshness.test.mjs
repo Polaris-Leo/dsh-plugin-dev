@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { probe, checkTurn } from '../skills/dsh-plugin-dev/scripts/session-freshness.mjs'
+import { probe, checkTurn, bindBlank } from '../skills/dsh-plugin-dev/scripts/session-freshness.mjs'
 
 const baseline = { before: ['old'], since: 100, cwd: 'default', retry: false }
 const fresh = { id: 'new', birth: 101, events: [
@@ -53,4 +53,40 @@ test('never retry on older messages, unrelated turns, or an incomplete invocatio
   assert.equal(checkTurn(baseline, old.id, running), 'WAIT')
   running.events.push({ type: 'turn/end', data: { reason: { kind: 'cancelled' } } })
   assert.equal(checkTurn(baseline, old.id, running), 'BLOCKED')
+})
+
+const host = 'desktop-generation-1'
+const local = session => ({ ...session, writers: [host] })
+const external = session => ({ ...session, writers: ['other'] })
+
+test('a single new file must not hide the reused Desktop blank', () => {
+  for (const candidates of [[local(old), external(fresh)], [external(fresh), local(old)],
+    [local(old), local(fresh)], [external(old), local(fresh)]]) {
+    assert.deepEqual(bindBlank(baseline, candidates, host), { action: 'BLOCKED' })
+  }
+  assert.deepEqual(bindBlank(baseline, [external(fresh)], host), { action: 'BLOCKED' })
+})
+
+test('require positive Desktop ownership and exactly one writer before issuing a prompt', () => {
+  for (const writers of [undefined, [], [''], ['other'], [host, 'other']]) {
+    assert.equal(bindBlank(baseline, [{ ...fresh, writers }], host).action, 'BLOCKED')
+  }
+  assert.equal(bindBlank(baseline, [local(fresh)], '').action, 'BLOCKED')
+  assert.equal(bindBlank(baseline, [], host).action, 'WAIT')
+  assert.equal(bindBlank(baseline, [local(old)], host).action, 'REUSED_BLANK')
+  assert.equal(bindBlank({ ...baseline, retry: true }, [local(old)], host).action, 'BLOCKED')
+})
+
+test('before send recheck the bound ID, writer generation, birth and empty history', () => {
+  const { action, binding } = bindBlank(baseline, [local(fresh)], host)
+  assert.equal(action, 'FRESH')
+  assert.equal(bindBlank(baseline, [local(fresh)], host, binding).action, 'READY')
+  const swapped = { ...fresh, id: 'swap', events: [{ ...fresh.events[0], id: 'swap' }] }
+  for (const s of [swapped, turn(fresh), { ...fresh, birth: 105 },
+    { ...fresh, events: [{ ...fresh.events[0], createdAt: 104 }] }]) {
+    assert.equal(bindBlank(baseline, [local(s)], host, binding).action, 'BLOCKED')
+  }
+  assert.equal(bindBlank(baseline, [{ ...fresh, writers: ['replacement'] }], 'replacement', binding).action, 'BLOCKED')
+  assert.equal(bindBlank(baseline, [local(fresh), external(old)], host, binding).action, 'BLOCKED')
+  assert.equal(bindBlank(baseline, [], host, binding).action, 'BLOCKED')
 })
